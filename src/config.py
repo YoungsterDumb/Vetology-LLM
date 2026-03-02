@@ -1,39 +1,55 @@
-
 import os
 from dotenv import load_dotenv
 
 # Load environment variables
 load_dotenv()
 
-# Gemini Configuration
-API_KEY = os.getenv("api_key")
-if not API_KEY:
-    # Look for API_KEY as an alternative common env var name
-    API_KEY = os.getenv("API_KEY")
+# LLM Configuration
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai")  
 
-if not API_KEY:
-    raise ValueError("API Key not found. Please ensure .env file contains 'api_key'")
+# API Keys
+# GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-MODEL_NAME = "gemini-3-flash-preview"
-
-# Generation Configuration
-GENERATION_CONFIG = {
-    "temperature": 0,
-    "top_p": 0.95,
-    "top_k": 64,
-    "max_output_tokens": 500,
-    "response_mime_type": "application/json",
+# Default Model Names per provider
+PROVIDER_MODELS = {
+    "openai": "gpt-4.1-nano",
 }
 
-# Target Conditions (Labels)
+MODEL_NAME = os.getenv("MODEL_NAME", PROVIDER_MODELS.get(LLM_PROVIDER, "gpt-4.1-nano"))
+
+# Batch size for LLM calls
+BATCH_SIZE = 5
+
+# Target Conditions (Diseases)
 TARGET_CONDITIONS = [
-    'perihilar_infiltrate', 'pneumonia', 'bronchitis', 'interstitial', 
-    'diseased_lungs', 'hypo_plastic_trachea', 'cardiomegaly', 
-    'pulmonary_nodules', 'pleural_effusion', 'rtm', 'focal_caudodorsal_lung', 
-    'focal_perihilar', 'pulmonary_hypoinflation', 'right_sided_cardiomegaly', 
-    'pericardial_effusion', 'bronchiectasis', 'pulmonary_vessel_enlargement', 
-    'left_sided_cardiomegaly', 'thoracic_lymphadenopathy', 'esophagitis'
+    # Thorax (Canine & Feline unique conditions)
+    "perihilar_infiltrate", "pneumonia", "bronchitis", "interstitial",
+    "diseased_lungs", "hypo_plastic_trachea", "cardiomegaly",
+    "pulmonary_nodules", "pleural_effusion", "rtm", "focal_caudodorsal_lung",
+    "focal_perihilar", "pulmonary_hypoinflation", "right_sided_cardiomegaly",
+    "pericardial_effusion", "bronchiectasis", "pulmonary_vessel_enlargement",
+    "left_sided_cardiomegaly", "thoracic_lymphadenopathy", "esophagitis",
+    "Fe_Alveolar",
+
+    # Canine Abdomen
+    "gastritis", "ascites", "colitis", "liver_mass", "pancreatitis", 
+    "microhepatia", "small_intestinal_obstruction", "splenic_mass", 
+    "splenomegaly", "hepatomegaly"
 ]
+
+# Text columns in the input Excel files
+RADIOLOGIST_REPORT_COLUMNS = {
+    'findings': 'Findings (original radiologist report)',
+    'conclusion': 'Conclusions (original radiologist report)',
+    'recommendation': 'Recommendations (original radiologist report)',
+}
+
+AI_REPORT_COLUMNS = {
+    'findings': 'Findings (AI report)',
+    'conclusion': 'Conclusions (AI report)',
+    'recommendation': 'Recommendations (AI report)',
+}
 
 # Output Columns Format
 OUTPUT_COLUMNS = [
