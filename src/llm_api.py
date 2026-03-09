@@ -41,7 +41,7 @@ def _load_prompt_config() -> dict:
     return config
 
 
-# Load once at module import time
+# Load prompt config
 _PROMPT_CONFIG = _load_prompt_config()
 
 # ──────────────────────────── Prompt Builder ────────────────────────────
@@ -160,9 +160,6 @@ class BaseLLMService(ABC):
 
             results = json.loads(text)
             
-            # Robust parsing: 
-            # 1. If it's already a list, use it.
-            # 2. If it's a dict, find the first value that is a list.
             if isinstance(results, dict):
                 for val in results.values():
                     if isinstance(val, list):
@@ -193,7 +190,9 @@ class OpenAIService(BaseLLMService):
         if not OPENAI_API_KEY:
             raise RuntimeError("OPENAI_API_KEY not found in .env")
         from openai import OpenAI
-        self.client = OpenAI(api_key=OPENAI_API_KEY, base_url = "https://api.key4u.shop/v1")
+        # self.client = OpenAI(api_key=OPENAI_API_KEY, base_url = "https://api.key4u.shop/v1") # Key4uapi
+        self.client = OpenAI(api_key=OPENAI_API_KEY) # Openaiapi
+
 
     @retry(
         wait=wait_exponential(multiplier=5, min=10, max=120),

@@ -20,6 +20,27 @@ from src.metrics import calculate_confusion_matrix_metrics, calculate_input_vs_g
 setup_logging()
 logger = logging.getLogger(__name__)
 
+
+def _normalize_prediction(val) -> int:
+    """Normalize a prediction value to binary 0 (Normal) / 1 (Abnormal)."""
+    if isinstance(val, str):
+        lower = val.strip().lower()
+        if lower == 'abnormal':
+            return 1
+        elif lower == 'normal':
+            return 0
+        else:
+            try:
+                return int(float(val))
+            except (ValueError, TypeError):
+                return 0
+    else:
+        try:
+            return int(val)
+        except (ValueError, TypeError):
+            return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description="Process radiology reports and generate confusion matrix")
     parser.add_argument("--input_file", help="Path to the input Excel file")
@@ -96,19 +117,67 @@ def main():
                 preds_df.index.name = 'CaseID'
                 preds_df = preds_df.reset_index()
                 
-                # Filter for cases that have at least one Abnormal (1)
                 # Ensure we only check columns that are in TARGET_CONDITIONS
                 existing_conditions = [c for c in TARGET_CONDITIONS if c in preds_df.columns]
+                
                 if existing_conditions:
+                    # Normalize prediction values to 0/1 integers
+                    # LLM may return "Normal"/"Abnormal" strings or 0/1 ints
+                    for col in existing_conditions:
+                        preds_df[col] = preds_df[col].apply(_normalize_prediction)
+                    
+                    # Filter for cases that have at least one Abnormal (1)
                     pos_mask = (preds_df[existing_conditions] == 1).any(axis=1)
                     pos_cases_df = preds_df[pos_mask].copy()
                     
-                    # Convert 0/1 back to Normal/Abnormal for readability
+                    # Add "Abnormal_Conditions" column listing flagged conditions per case
+                    pos_cases_df['Abnormal_Conditions'] = pos_cases_df.apply(
+                        lambda row: ', '.join([c for c in existing_conditions if row[c] == 1]),
+                        axis=1,
+                    )
+                    
+                    # Convert 0/1 back to Normal/Abnormal for readability in Excel
                     for col in existing_conditions:
                         pos_cases_df[col] = pos_cases_df[col].map({1: 'Abnormal', 0: 'Normal'})
                     
+                    # Reorder columns: CaseID, Abnormal_Conditions, then conditions
+                    ordered_cols = ['CaseID', 'Abnormal_Conditions'] + existing_conditions
+                    pos_cases_df = pos_cases_df[[c for c in ordered_cols if c in pos_cases_df.columns]]
+                    
+                    # Write positive cases data to sheet
                     pos_cases_df.to_excel(writer, sheet_name="AI Positive Cases", index=False)
-                    logger.info(f"Saved {len(pos_cases_df)} positive AI cases to sheet.")
+                    
+                    # --- Write summary section below the data table ---
+                    ws = writer.sheets["AI Positive Cases"]
+                    
+                    # Leave 2 blank rows after the data table
+                    summary_start_row = len(pos_cases_df) + 3  # +1 header +2 blank
+                    
+                    # Summary header
+                    ws.cell(row=summary_start_row, column=1, value="===== AI POSITIVE CASES SUMMARY =====")
+                    summary_start_row += 1
+                    ws.cell(row=summary_start_row, column=1, value="Total predictions:")
+                    ws.cell(row=summary_start_row, column=2, value=len(preds_df))
+                    summary_start_row += 1
+                    ws.cell(row=summary_start_row, column=1, value="Total positive cases:")
+                    ws.cell(row=summary_start_row, column=2, value=len(pos_cases_df))
+                    summary_start_row += 2
+                    
+                    # Per-condition positive counts
+                    ws.cell(row=summary_start_row, column=1, value="Condition")
+                    ws.cell(row=summary_start_row, column=2, value="Positive Count")
+                    summary_start_row += 1
+                    
+                    for col in existing_conditions:
+                        count = (pos_cases_df[col] == 'Abnormal').sum()
+                        if count > 0:
+                            ws.cell(row=summary_start_row, column=1, value=col)
+                            ws.cell(row=summary_start_row, column=2, value=count)
+                            summary_start_row += 1
+                    
+                    logger.info(f"Saved {len(pos_cases_df)} positive AI cases + summary to 'AI Positive Cases' sheet.")
+                else:
+                    logger.warning("No matching condition columns found in predictions.")
 
             # Sheet 3: Input-Data vs Ground Truth (if provided)
             if args.ground_truth_file:

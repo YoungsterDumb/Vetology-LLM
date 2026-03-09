@@ -12,11 +12,6 @@
         "mark_normal": [
             "Explicit statements: normal, unremarkable, within normal limits, no evidence of",
             "The condition is not mentioned AND the overall context does not suggest pathology"
-        ],
-        "edge_cases": [
-            "If a condition is ENTIRELY unmentioned and context is inconclusive → mark Normal",
-            "If the report is empty or N/A → mark all conditions as Normal",
-            "Never leave a field empty or null"
         ]
     },
     "output_format": {
